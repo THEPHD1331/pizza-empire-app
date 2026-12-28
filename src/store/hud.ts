@@ -57,6 +57,10 @@ function selectHud(view: GameView) {
           patience: Math.max(0, Math.ceil(100 * (1 - (view.tick - c.arrived) / c.patience))),
         }
       }),
+    activeOrders: view.orders.filter((o) => !['COMPLETED', 'CANCELLED'].includes(o.state)).map((o) => ({
+      id: o.id, dish: recipes[o.recipeId].name, quantity: o.quantity, status: o.state,
+      dining: Boolean(o.tableId), total: o.total,
+    })),
     tick: view.tick,
     machines: (['prep', 'oven'] as const).map((kind) => {
       const s = stationFor(view, kind)

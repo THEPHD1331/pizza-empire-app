@@ -24,6 +24,15 @@ test.afterEach(({ page }) => {
   expect(errorLog.get(page)).toEqual([])
 })
 
+test('welcomes guests on a narrow screen and enters the tutorial', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Your pizzeria awaits' })).toBeVisible()
+  await expect(page.getByText('Play as guest · Progress saves on this device')).toBeVisible()
+  await page.getByRole('button', { name: 'Start tutorial' }).click()
+  await expect(page.getByRole('heading', { name: 'Your pizzeria awaits' })).toHaveCount(0)
+})
+
 test('runs, pauses and resumes offline tutorial', async ({ page }) => {
   await page.goto('/')
   const canvas = page.locator('canvas[data-ready]')
@@ -220,4 +229,94 @@ test('edits a layout with the construction catalogue', async ({ page }) => {
   await editor.getByRole('button', { name: 'Done' }).click()
   await expect(editor).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Edit layout' })).toBeVisible()
+})
+
+test('saves, restores, recovers a backup and confirms a new game', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Start tutorial' }).click()
+  await page.getByRole('button', { name: 'Edit layout' }).click()
+  const editor = page.getByRole('dialog', { name: 'Construction editor' })
+  await editor.getByRole('button', { name: 'Structural' }).click()
+  await editor.getByLabel('Restaurant name').fill('Olive Corner')
+  await editor.getByRole('button', { name: 'Apply design' }).click()
+  await editor.getByRole('button', { name: 'Done' }).click()
+  await page.getByRole('button', { name: 'Progress and saves' }).click()
+  let panel = page.getByRole('dialog', { name: 'Progress and saves' })
+  await panel.getByRole('button', { name: 'Saves' }).click()
+  await panel.getByRole('button', { name: 'Save now' }).click()
+  await expect(panel.getByRole('status')).toHaveText('Saved on this device.')
+  await panel.getByRole('button', { name: 'Save now' }).click()
+  await expect(panel.getByRole('status')).toHaveText('Saved on this device.')
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('pizza-empire-local', 1)
+      request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error)
+    })
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction('slots', 'readwrite'), store = tx.objectStore('slots'), get = store.get('current')
+      get.onsuccess = () => { const record = get.result; record.snapshot.player.position.x = 999; store.put(record, 'current') }
+      tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error)
+    })
+    db.close()
+  })
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible()
+  await page.getByRole('button', { name: 'Progress and saves' }).click()
+  panel = page.getByRole('dialog', { name: 'Progress and saves' })
+  await panel.getByRole('button', { name: 'Saves' }).click()
+  await expect(panel.getByRole('status')).toHaveText('Recovered the backup save.')
+  await panel.getByRole('button', { name: 'New game' }).click()
+  await panel.getByRole('button', { name: 'Confirm new game' }).click()
+  await expect(page.getByRole('button', { name: 'Start tutorial' })).toBeVisible()
+})
+
+test('keeps touch controls and progress panels usable on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Start tutorial' }).click()
+  await expect(page.getByRole('group', { name: 'Movement joystick' })).toBeVisible()
+  await page.getByRole('button', { name: 'Progress and saves' }).click()
+  const panel = page.getByRole('dialog', { name: 'Progress and saves' })
+  await expect(panel).toBeVisible()
+  await panel.getByRole('button', { name: 'Settings' }).click()
+  await panel.getByLabel('Repeat interactions while holding').uncheck()
+  await panel.getByRole('button', { name: 'Close' }).click()
+  await page.setViewportSize({ width: 844, height: 390 })
+  await expect(page.getByRole('button', { name: 'Edit layout' })).toBeVisible()
+  await page.getByRole('button', { name: 'Edit layout' }).click()
+  await expect(page.getByRole('dialog', { name: 'Construction editor' })).toBeVisible()
+  await page.getByRole('button', { name: 'Done' }).click()
+})
+
+test('autosaves progress locally', async ({ page }) => {
+  await page.clock.install()
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Start tutorial' }).click()
+  await page.clock.fastForward(21000)
+  await expect.poll(() => page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const r = indexedDB.open('pizza-empire-local', 1)
+      r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error)
+    })
+    try {
+      return await new Promise<boolean>((resolve, reject) => {
+        const r = db.transaction('slots').objectStore('slots').get('current')
+        r.onsuccess = () => resolve(Boolean(r.result?.snapshot)); r.onerror = () => reject(r.error)
+      })
+    } finally { db.close() }
+  })).toBe(true)
+})
+
+test.describe('touch device', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  test('opens management with touch', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Start tutorial' }).tap()
+    await page.getByRole('button', { name: 'Progress and saves' }).tap()
+    const panel = page.getByRole('dialog', { name: 'Progress and saves' })
+    await panel.getByRole('button', { name: 'Saves' }).tap()
+    await panel.getByRole('button', { name: 'Save now' }).tap()
+    await expect(panel.getByRole('status')).toHaveText('Saved on this device.')
+    await panel.getByRole('button', { name: 'Close' }).tap()
+  })
 })

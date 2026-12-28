@@ -1,4 +1,38 @@
+# Guest welcome screen — 28 December 2026
+
+Added a responsive welcome card with original pizza artwork and a guest tutorial entry. Existing local saves and resumed games retain their previous behavior. Account login, signup and cloud synchronization remain unimplemented. No deployment was performed.
+
 # Single-pizza expansion redesign — 28 December 2026
+
+# Phase 09 handoff — Hosting preparation
+
+**Partial.** Added static Firebase Hosting configuration for the Vite `dist` output and SPA fallback. The local `npm run hosting:check` command builds and verifies the configuration and entry assets. No credentials were read or changed, and no deployment was performed.
+
+Cloud login and synchronization remain unimplemented. Local IndexedDB saves continue to work independently. The existing Phaser bundle-size warning remains.
+
+---
+
+# Phase 08 handoff — Progression, UI and Local Saves
+
+**Complete. Next is Phase 09, optional Firebase sync and deployment.**
+
+- Progress & saves opens a paused panel with milestones, statistics, the single-pizza menu, active orders, tutorial controls, settings and local save controls. Tutorial hints follow actual game progress and can be skipped or revisited.
+- IndexedDB stores versioned snapshots with revision checks, timestamps and an atomic previous-save backup. Saves validate data, references, inventory, positions, routes and pizza identities. Schema 1 / snapshot 7 migrates to schema 2 / snapshot 8.
+- Active jobs and reservations are preserved. Restored games pause until resumed. Autosave runs every 20 seconds when dirty and attempts a flush on visibility loss. Manual save, load and confirmed new game are available. Another tab changing the save blocks an overwrite.
+- Mobile layouts use compact HUD panels, touch-sized controls, safe-area spacing, scrollable management panels and a repositioned joystick and action button. No audio or cloud services were added.
+
+## Verification
+
+Typecheck, production build, 51 unit tests and 13 Chromium tests passed. Tests cover migration, corruption and backup recovery, active-work continuation, autosave, new game and touch controls. Portrait and landscape layouts were checked in Chromium. The existing Phaser bundle warning remains. Physical devices and other browser engines remain untested.
+
+## Decisions and limits
+
+The single-pizza design remains in force. Saves are local to the browser origin and device. Visibility-change saving is best effort. The game does not promise an unload save or award offline earnings. Local play remains available if IndexedDB is unavailable, with an error shown in the save panel. No commit or deployment was performed.
+
+---
+
+
+
 
 # Phase 07 handoff — Construction and Expansion
 
@@ -287,4 +321,5 @@ Node 24.18.0 and npm 11.16.0. Direct versions were verified against npm metadata
 ## Next acceptance target
 
 Phase 02 should add forward and inverse projection tests, station footprints and interaction tiles, collision-safe movement, camera controls, visual depth, keyboard and touch input, contextual targeting and capacity-safe test pickup and drop. Preserve pause, responsive layout and clean disposal. Stop before production and customer AI.
+
 

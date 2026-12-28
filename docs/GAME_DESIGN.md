@@ -1,5 +1,10 @@
 # Pizza Empire - From Dough to Dynasty
 
+## Phase 08 play
+
+Progress & saves shows milestones, orders, statistics and the pizza menu. Tutorial hints can be hidden, skipped or revisited. Local saves autosave during play and can be saved or loaded manually. Restored games open paused. New game requires confirmation. Mobile controls support portrait and landscape.
+
+
 ## Phase 07 play
 
 Open Edit layout during play to pause the clock and edit the restaurant. Select a catalogue item and a floor tile, rotate the preview and confirm when it is green. Use Select / move to change or sell an eligible object. Structural controls change the name and palette, paint individual floor tiles, place partitions and purchase adjacent expansions. New prep and oven stations are available to chefs. Storage, packaging and pickup counters share the finished-pizza shelf and service mechanics.

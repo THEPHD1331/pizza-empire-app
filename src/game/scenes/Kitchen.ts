@@ -33,7 +33,7 @@ export class Kitchen extends Phaser.Scene {
   private tables = new Map<string, Picture>()
   private chairs = new Set<string>()
   private roomSize = 8
-  private layoutRevision = 0
+  private layoutRevision = -1
   private palette = 0
   private lastItems?: Frame['items']
   private readonly props: Prop[] = []
@@ -67,7 +67,10 @@ export class Kitchen extends Phaser.Scene {
       c.scale(2, 2)
       paint(c).path([5, 28, 55, 3, 105, 28, 55, 53], '#63c9539e', '#fffbc1', 3)
     })
+    const textureKinds = new Set<string>()
     for (const station of room.stations) {
+      if (textureKinds.has(station.kind)) continue
+      textureKinds.add(station.kind)
       for (const active of [true, false]) {
         this.texture(station.kind + (active ? '-active' : ''), 660, 720, (c) => {
           c.scale(2, 2)

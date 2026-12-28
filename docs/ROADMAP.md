@@ -1,5 +1,10 @@
 # Ten-phase roadmap
 
+## Phase 08 status
+
+Progression UI, tutorial, mobile improvements and local saves are complete. Phase 09 is next and remains optional.
+
+
 ## Phase 07 status
 
 Construction and expansion are complete for the single-pizza design. The catalogue supports functional stations and seating, decorations, partitions, floor painting, two expansion purchases and restaurant customization. Phase 08 is next for progression UI and local saves.

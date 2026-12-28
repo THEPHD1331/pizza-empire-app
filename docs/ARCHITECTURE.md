@@ -1,5 +1,10 @@
 # Architecture
 
+## Phase 08 persistence and interface
+
+src/persistence/record.ts captures plain snapshots and migrates prior records. validation.ts checks structure, ownership, coordinates, routes, inventory and references. repository.ts uses IndexedDB transactions for the current and backup slots with revision checks. The React session is recreated from validated data on load. Active work is retained and navigation grids are rebuilt from the restored layout. useLocalProgress.ts manages autosave and preferences. ProgressPanel.tsx provides the management interface.
+
+
 ## Phase 07 construction
 
 The editor enters a building mode that freezes fixed ticks. Typed commands in src/simulation/construction/editor.ts validate a prospective grid before updating station, seating and decoration records and the ledger. Preview runs the same command against a detached snapshot. Layout revisions invalidate navigation routes and trigger scene reconciliation. Catalogue definitions and palettes live in src/config/construction/catalogue.ts. The editor reads a detached floor plan and sends commands through the simulation boundary.

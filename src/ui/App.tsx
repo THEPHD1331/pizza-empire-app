@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useStore } from 'zustand'
 import {
   BookOpen,
@@ -22,10 +22,15 @@ import { itemLabel } from '../simulation/inventory'
 import { recipes } from '../config/recipes'
 import { BuildEditor } from './BuildEditor'
 import { KitchenMenu, Machinery, type MenuTab } from './KitchenMenu'
-import { Store } from 'lucide-react'
+import { Store, ChartNoAxesCombined } from 'lucide-react'
+import { localSaves } from '../persistence/repository'
+import type { SaveRecord } from '../persistence/record'
+import { tutorialSteps } from '../persistence/tutorial'
+import { useLocalProgress } from './useLocalProgress'
+import { ProgressPanel } from './ProgressPanel'
 
-function session() {
-  const simulation = createSimulation()
+function session(record: SaveRecord | null) {
+  const simulation = createSimulation(record ? () => structuredClone(record.snapshot) : undefined)
   return { simulation, hud: createHud(simulation), input: controls(simulation) }
 }
 
@@ -33,13 +38,44 @@ function clock(seconds: number) {
   return [Math.floor(seconds / 60), seconds % 60].map((v) => String(v).padStart(2, '0')).join(':')
 }
 
+type Boot = { record: SaveRecord | null; revision: number; notice: string; epoch: number }
 export function App() {
-  const [{ simulation, hud, input }] = useState(session)
+  const [boot, setBoot] = useState<Boot | null>(null)
+  useEffect(() => {
+    let active = true
+    localSaves.load().then((r) => {
+      if (active) setBoot({ record: r.record, revision: r.revision, epoch: 0,
+        notice: r.recovered ? 'Recovered the backup save.' : r.invalid ? 'The local save was invalid. A fresh game is available.' : '' })
+    }).catch(() => { if (active) setBoot({ record: null, revision: 0, epoch: 0, notice: 'Local storage is unavailable. You can still play.' }) })
+    return () => { active = false }
+  }, [])
+  const replace = useCallback((record: SaveRecord, revision: number, notice: string) => {
+    setBoot((b) => ({ record, revision, notice, epoch: (b?.epoch ?? 0) + 1 }))
+  }, [])
+  return boot ? <GameApp key={boot.epoch} boot={boot} replace={replace} /> : <main className="loading">Loading kitchen…</main>
+}
+
+function GameApp({ boot, replace }: { boot: Boot; replace: (record: SaveRecord, revision: number, notice: string) => void }) {
+  const [{ simulation, hud, input }] = useState(() => session(boot.record))
+  const local = useLocalProgress(simulation, boot.record, boot.revision, replace, boot.notice)
+  const [progressOpen, setProgressOpen] = useState(false)
+  const resumeAfterPanel = useRef(false)
   const view = useStore(hud.read)
   const { coins, carried, capacity, mode, seconds, action, objective, feedback, items } = view
   const [menu, setMenu] = useState<MenuTab | null>(null)
   const [diningGuideDismissed, setDiningGuideDismissed] = useState(false)
   const recipe = recipes[view.recipe]
+  useEffect(() => { input.setAuto(local.preferences.repeat) }, [input, local.preferences.repeat])
+  function openProgress() {
+    input.stop()
+    resumeAfterPanel.current = simulation.select((s) => s.mode === 'running')
+    if (resumeAfterPanel.current) simulation.dispatch({ type: 'pause' })
+    setProgressOpen(true)
+  }
+  function closeProgress() {
+    setProgressOpen(false)
+    if (resumeAfterPanel.current) simulation.dispatch({ type: 'resume' })
+  }
   function open(tab: MenuTab) {
     input.stop()
     setMenu(tab)
@@ -171,6 +207,25 @@ export function App() {
           {error}
         </button>
       )}
+      {mode === 'ready' && (
+        <section className="welcome-card" aria-labelledby="welcome-title">
+          <div className="welcome-art" aria-hidden="true">
+            <span className="welcome-sparkle">✦</span>
+            <img src="/slice.svg" alt="" />
+            <span className="welcome-sparkle second">✧</span>
+          </div>
+          <div className="welcome-content">
+            <span className="welcome-eyebrow">Pizza Empire</span>
+            <h2 id="welcome-title">Your pizzeria awaits</h2>
+            <p>Make your first sale, build your team and grow a pizza empire.</p>
+            <button className="welcome-play" disabled={!ready} onClick={toggle}>
+              <Play size={19} fill="currentColor" />
+              {!ready ? 'Loading kitchen…' : 'Start tutorial'}
+            </button>
+            <small>Play as guest · Progress saves on this device</small>
+          </div>
+        </section>
+      )}
       {running && (
         <>
           <section className="task" aria-live="polite">
@@ -182,8 +237,17 @@ export function App() {
             <span className="recipe-link">
               {recipe.name} &middot; {recipe.price} coins
             </span>
-            <button className="stock-link" onClick={() => open('Build')}>Build &amp; expand</button>
-            <button className="stock-link" onClick={() => { input.stop(); simulation.dispatch({ type: 'enterBuild' }) }}>Edit layout</button>
+            <div className="task-actions">
+              <button className="stock-link" onClick={() => open('Build')}>Build &amp; expand</button>
+              <button className="stock-link" onClick={() => { input.stop(); simulation.dispatch({ type: 'enterBuild' }) }}>Edit layout</button>
+            </div>
+            <small className="next-milestone">Next · {view.performance.milestones.find((m) => !m.done)?.name ?? 'Restaurant expansion'}</small>
+            {!local.preferences.tutorialHidden && local.preferences.tutorialStep < tutorialSteps.length &&
+              <div className="tutorial-hint">
+                <small>Tutorial · {local.preferences.tutorialStep + 1}/{tutorialSteps.length}</small>
+                <span>{tutorialSteps[local.preferences.tutorialStep]}</span>
+                <button onClick={() => local.setPreferences((p) => ({ ...p, tutorialHidden: true }))}>Hide tip</button>
+              </div>}
             <Machinery hud={view} />
             {view.performance.unlocked && <small>
               Dining · {view.tables.filter((t) => t.state === 'CLEAN').length} clean tables
@@ -261,6 +325,7 @@ export function App() {
         </>
       )}
       <footer className="absolute inset-x-0 bottom-0 flex items-center justify-between">
+        <div className="footer-tools">
         <button
           aria-label={running ? 'Settings and kitchen guide' : 'Kitchen guide'}
           className="paper guide"
@@ -272,6 +337,10 @@ export function App() {
           {running ? <Settings /> : <BookOpen />}
           <span className="hidden sm:inline">{running ? 'Settings' : 'Kitchen guide'}</span>
         </button>
+        <button className="paper progress-button" aria-label="Progress and saves" onClick={openProgress}>
+          <ChartNoAxesCombined /><span>Progress &amp; saves</span>
+        </button>
+        </div>
         {running ? (
           <div className="commands">
             {action?.secondary && (
@@ -310,12 +379,12 @@ export function App() {
               <span>{action?.label ?? 'Interact'}</span>
             </button>
           </div>
-        ) : mode === 'building' ? (
+        ) : mode === 'ready' ? null : mode === 'building' ? (
           <span className="keys">Construction mode</span>
         ) : (
           <button className="start" disabled={!ready} onClick={toggle}>
             <Play fill="currentColor" />
-            {!ready ? 'Loading...' : mode === 'ready' ? 'Start tutorial' : 'Resume'}
+            {!ready ? 'Loading...' : 'Resume'}
           </button>
         )}
         <div className="flex gap-3 items-center">
@@ -331,6 +400,7 @@ export function App() {
           )}
         </div>
       </footer>
+      {progressOpen && <ProgressPanel hud={view} local={local} close={closeProgress} />}
       {mode === 'building' && <BuildEditor simulation={simulation} hud={view}
         close={() => simulation.dispatch({ type: 'exitBuild' })} />}
       {running && menu && (
@@ -359,7 +429,8 @@ export function App() {
         </p>
         <p>Use + and - to zoom. Escape pauses or closes a menu.</p>
         <label className="flex gap-3 mt-4 items-center">
-          <input type="checkbox" defaultChecked onChange={(e) => input.setAuto(e.target.checked)} />
+          <input type="checkbox" checked={local.preferences.repeat} onChange={(e) =>
+            local.setPreferences((p) => ({ ...p, repeat: e.target.checked }))} />
           Repeat while holding E or the hand button
         </label>
       </dialog>
