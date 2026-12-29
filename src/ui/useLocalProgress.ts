@@ -6,12 +6,20 @@ import { localSaves } from '../persistence/repository'
 import { advanceTutorial } from '../persistence/tutorial'
 
 export type ReplaceGame = (record: SaveRecord, revision: number, notice: string) => void
+export interface CloudProgress {
+  username: string
+  email: string
+  revision: number
+  save: (record: SaveRecord, expectedRevision: number) => Promise<number>
+}
 const errorText = (e: unknown) => e instanceof Error ? e.message : 'Local storage is unavailable.'
 
-export function useLocalProgress(sim: Simulation, initial: SaveRecord | null, revision: number, replace: ReplaceGame, initialNotice: string) {
+export function useLocalProgress(sim: Simulation, initial: SaveRecord | null, revision: number, replace: ReplaceGame,
+  initialNotice: string, cloud?: CloudProgress) {
   const [preferences, setPreferences] = useState<Preferences>(initial?.preferences ?? { ...defaultPreferences })
   const prefs = useRef(preferences); prefs.current = preferences
   const rev = useRef(revision)
+  const cloudRev = useRef(cloud?.revision ?? 0)
   const pending = useRef<Promise<boolean> | null>(null)
   const replacing = useRef(false)
   const fingerprint = useRef('')
@@ -28,15 +36,21 @@ export function useLocalProgress(sim: Simulation, initial: SaveRecord | null, re
     const work = (async () => {
       try {
         rev.current = await localSaves.save(record, rev.current)
+        let cloudFailed = false
+        if (cloud) {
+          try { cloudRev.current = await cloud.save(record, cloudRev.current) }
+          catch { cloudFailed = true }
+        }
         fingerprint.current = signature
-        setSavedAt(record.savedAt); setStatus('Saved on this device.')
+        setSavedAt(record.savedAt)
+        setStatus(cloudFailed ? 'Saved on this device. Cloud sync will retry.' : cloud ? 'Saved on this device and cloud.' : 'Saved on this device.')
         return true
       } catch (e) { setStatus(errorText(e)); return false }
       finally { setBusy(false) }
     })()
     pending.current = work
     try { return await work } finally { pending.current = null }
-  }, [sim])
+  }, [cloud, sim])
 
   useEffect(() => {
     const tutorial = window.setInterval(() => {
@@ -72,7 +86,15 @@ export function useLocalProgress(sim: Simulation, initial: SaveRecord | null, re
       record.snapshot.mode = 'ready'
       const next = await localSaves.save(record, rev.current)
       record.revision = next
-      replace(record, next, 'New game started. The previous save is kept as a backup.')
+      let cloudFailed = false
+      if (cloud) {
+        try { cloudRev.current = await cloud.save(record, cloudRev.current) }
+        catch { cloudFailed = true }
+      }
+      replace(record, next, cloudFailed
+        ? 'New game started locally. Cloud sync will retry.'
+        : cloud ? 'New game started and synced. The previous save is kept as a backup.'
+          : 'New game started. The previous save is kept as a backup.')
     } catch (e) { setStatus(errorText(e)) }
     finally { replacing.current = false; setBusy(false) }
   }

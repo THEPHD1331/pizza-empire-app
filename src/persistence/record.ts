@@ -1,7 +1,7 @@
-import type { SaveSnapshot } from '../models'
+import type { SavePreferences, SaveSnapshot } from '../models'
 import { validateSnapshot } from './validation'
 
-export interface Preferences { repeat: boolean; tutorialStep: number; tutorialHidden: boolean }
+export type Preferences = SavePreferences
 export const defaultPreferences: Preferences = { repeat: true, tutorialStep: 0, tutorialHidden: false }
 export interface SaveRecord {
   schemaVersion: 2

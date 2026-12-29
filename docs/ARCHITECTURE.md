@@ -2,7 +2,7 @@
 
 ## Phase 08 persistence and interface
 
-src/persistence/record.ts captures plain snapshots and migrates prior records. validation.ts checks structure, ownership, coordinates, routes, inventory and references. repository.ts uses IndexedDB transactions for the current and backup slots with revision checks. The React session is recreated from validated data on load. Active work is retained and navigation grids are rebuilt from the restored layout. useLocalProgress.ts manages autosave and preferences. ProgressPanel.tsx provides the management interface.
+src/persistence/record.ts captures plain snapshots and migrates prior records. validation.ts checks structure, ownership, coordinates, routes, inventory and references. repository.ts uses IndexedDB transactions for the current and backup slots with revision checks. cloudRepository.ts mirrors signed-in records to a per-user Firestore document with the same versioned snapshot and an atomic revision transaction. The React session is recreated from validated data on load. Active work is retained and navigation grids are rebuilt from the restored layout. useLocalProgress.ts manages autosave, preferences and local/cloud mirroring. ProgressPanel.tsx provides the management interface and ProfilePanel.tsx exposes account statistics.
 
 
 ## Phase 07 construction
@@ -86,6 +86,8 @@ Simulation selectors are deeply read-only in TypeScript. Snapshot export uses st
 | 09 | src/firebase as an optional adapter. Load only when configured, handle conflicts explicitly and preserve local access. |
 
 The repository creates directories alongside the first working implementation. Future feature names above are design boundaries. No placeholder services or cloud packages are required.
+
+Firebase authentication and Firestore are optional UI/persistence adapters in `firebase.ts`, `src/ui/AuthScreen.tsx` and `src/persistence/cloudRepository.ts`. They initialize only when all `VITE_FIREBASE_*` values are present. Email/password accounts store the requested username in both the Firebase Auth display name and the user save document. `firestore.rules` scopes reads and writes to the authenticated user ID. The auth gate never enters the simulation and the guest path keeps local IndexedDB play available without an account. Revision mismatches are reported without discarding the local save; conflict merge UI remains future work.
 
 ## Verification strategy
 

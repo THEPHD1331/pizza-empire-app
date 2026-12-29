@@ -2,7 +2,11 @@
 
 ## Phase 08 status
 
-Progression UI, tutorial, mobile improvements and local saves are complete. Phase 09 is next and remains optional.
+Progression UI, tutorial, mobile improvements and local saves are complete. Phase 09 authentication work is underway and remains optional.
+
+## Phase 09 status
+
+Firebase email/password authentication and versioned per-user Firestore saves are implemented as optional account features. Guest play remains available and local saves remain independent. Cloud writes use revision checks; a user-facing cross-device conflict merge flow remains pending.
 
 
 ## Phase 07 status
@@ -27,7 +31,7 @@ Phases 01 through 06 are complete. Each phase must preserve working earlier flow
 | 06 | Dine-in and full human automation | Staff supply, service and cleaning. Keep a mixed shop operating without player actions. |
 | **07 next** | **Construction and expansion** | Purchase, rotate, move and sell eligible objects. Reject inaccessible or occupied layouts atomically. |
 | 08 | Progression, UI and local saves | Play through milestones, restore active work from versioned IndexedDB snapshots and handle invalid data. |
-| 09 | Optional Firebase and deployment | Verify opt-in authentication, private save rules, conflict resolution and hosting configuration. Keep local play independent. |
+| **09 current** | **Optional Firebase and deployment** | Email/password authentication, guest fallback, per-user Firestore saves and private rules are complete. Cross-device conflict resolution and hosting deployment remain. |
 | 10 | Playtesting, performance and release | Balance the economy, test extended autonomous play and mobile layouts, profile and verify the release checklist. |
 
 See GAME_DESIGN.md for the A-E scope and full release criteria. A milestone does not imply public deployment.

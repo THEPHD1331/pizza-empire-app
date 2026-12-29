@@ -1,3 +1,38 @@
+# Phase 09 auth UX polish — 29 December 2026
+
+- Guest sessions now expose a `Log in` button in the kitchen header. Opening it pauses input/gameplay and returns to the Firebase auth overlay.
+- Sign-in/create-account switching now uses staggered form and submit-button transitions, with reduced-motion support.
+- Reload and startup states use a branded Pizza Empire loader built from the existing local slice artwork; no new external assets were added.
+
+Verification: the full Chromium suite passed 14 tests with tracing disabled after an interrupted-run artifact race was avoided. Typecheck, unit tests (51) and production build passed. Real external account creation and Firestore round-trip behavior were not executed to avoid creating external data.
+
+# Phase 09 cloud profile and saves — 29 December 2026
+
+- Added `CloudSaveRecord`, `SavePreferences` and `UserProfile` plain data contracts to `src/models/index.ts`; the Firestore document stores `userId`, `username`, schema/revision/timestamp metadata, the version 8 snapshot and preferences.
+- Account creation writes the username/email profile document. Signed-in startup loads the newer cloud or local record, and autosave/new-game flows mirror validated snapshots to Firestore with a transaction-backed revision check.
+- Added a logged-in profile section with username, email, total simulated time, derived empire level, balance, revenue, costs, profit, ledger entries, paid orders and cloud/local save status.
+- Fresh accounts now create a complete initial Firestore save document immediately, and first sign-in opens animated `Play tutorial` and `Start game` choices. Profile closing uses an animated red close control.
+- Added `firestore.rules` and linked it from `firebase.json`; Firestore must be enabled in the configured Firebase project before cloud round trips work. Guest play remains local when Firebase or Firestore is unavailable.
+
+Verification: `npm run typecheck`, `npm test`, `npm run build` and `npx playwright test --trace=off --reporter=line` passed. The existing lazy Phaser bundle-size warning remains. No deployment or commit was performed. Cross-device conflict merge UI and a real Firebase round trip remain next validation work.
+
+# Phase 09 handoff — Firebase email/password authentication — 29 December 2026
+
+**Partial. Authentication and cloud saves are complete; cross-device conflict resolution remains next.**
+
+- Added an optional Firebase Auth initialization that safely falls back when `VITE_FIREBASE_*` variables are absent.
+- Added sign-in and create-account views. Creation accepts email, username and password, and stores the username as the Firebase profile display name.
+- Added a guest continuation path, authenticated profile/sign-out control and a blocking auth overlay that preserves the existing local tutorial and IndexedDB save flow.
+- Kept authentication in the UI adapter. The simulation, domain models and local save repository remain independent of Firebase.
+
+## Verification
+
+`npm run typecheck`, `npm test` (51 tests), `npm run build` and the Chromium browser checks passed for guest onboarding, pause/resume, resize, lifecycle cleanup, production, workforce, dining, construction and local-save flows. The existing lazy Phaser bundle-size warning remains. A real Firebase account creation/sign-in against the configured project was not executed to avoid creating external test data; the Firebase SDK calls are wired to the configured project.
+
+## Decisions and limits
+
+The auth gate is opt-in at runtime: all six `VITE_FIREBASE_*` values must be present. Guest play remains available even when Firebase is unavailable. The username is a Firebase profile display name, not a unique username record. Revision conflicts preserve the local save and report a retry state; merge UI remains future work. No deployment or commit was performed.
+
 # Guest welcome screen — 28 December 2026
 
 Added a responsive welcome card with original pizza artwork and a guest tutorial entry. Existing local saves and resumed games retain their previous behavior. Account login, signup and cloud synchronization remain unimplemented. No deployment was performed.

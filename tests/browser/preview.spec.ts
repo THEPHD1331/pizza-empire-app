@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { build } from 'vite'
 import { resolve } from 'node:path'
 
@@ -23,18 +23,27 @@ const errorLog = new WeakMap<object, string[]>()
 test.afterEach(({ page }) => {
   expect(errorLog.get(page)).toEqual([])
 })
+async function enterGuest(page: Page) {
+  await page.getByRole('button', { name: 'Continue as guest' }).click()
+}
 
 test('welcomes guests on a narrow screen and enters the tutorial', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Your pizzeria awaits' })).toBeVisible()
   await expect(page.getByText('Play as guest · Progress saves on this device')).toBeVisible()
+  await enterGuest(page)
+  await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible()
+  await page.getByRole('button', { name: 'Log in' }).click()
+  await expect(page.getByRole('tab', { name: 'Sign in' })).toBeVisible()
+  await enterGuest(page)
   await page.getByRole('button', { name: 'Start tutorial' }).click()
   await expect(page.getByRole('heading', { name: 'Your pizzeria awaits' })).toHaveCount(0)
 })
 
 test('runs, pauses and resumes offline tutorial', async ({ page }) => {
   await page.goto('/')
+  await enterGuest(page)
   const canvas = page.locator('canvas[data-ready]')
   await expect(canvas).toHaveCount(1)
   await expect(page.getByLabel('150 coins')).toBeVisible()
@@ -57,6 +66,7 @@ test('runs, pauses and resumes offline tutorial', async ({ page }) => {
 
 test('keeps a single painted canvas on resize and reload', async ({ page }) => {
   await page.goto('/')
+  await enterGuest(page)
   for (const [width, height] of [
     [1280, 800],
     [390, 844],
@@ -84,6 +94,7 @@ test('keeps a single painted canvas on resize and reload', async ({ page }) => {
       .toBeGreaterThan(30)
   }
   await page.reload()
+  await enterGuest(page)
   await expect(page.locator('canvas[data-ready]')).toHaveCount(1)
 })
 
@@ -112,6 +123,7 @@ test('releases and recreates Phaser in one document', async ({ page }) => {
 
 test('prepares pizza without ingredients', async ({ page }) => {
   await page.goto('/')
+  await enterGuest(page)
   await page.getByRole('button', { name: 'Start tutorial' }).click()
   await page.keyboard.down('a')
   await expect(page.getByRole('button', { name: 'Prepare pizza' })).toBeVisible()
@@ -124,6 +136,7 @@ test('prepares pizza without ingredients', async ({ page }) => {
 })
 test('shows staff requirements and manages a visible autonomous service', async ({ page }) => {
   await page.goto('/')
+  await enterGuest(page)
   await page.getByRole('button', { name: 'Start tutorial' }).click()
   await page.getByRole('button', { name: 'Kitchen menu' }).click()
   await page.getByRole('button', { name: 'Staff', exact: true }).click()
@@ -151,6 +164,7 @@ test('shows staff requirements and manages a visible autonomous service', async 
 
 test('opens expansion and automation controls', async ({ page }) => {
   await page.goto('/')
+  await enterGuest(page)
   await page.getByRole('button', { name: 'Start tutorial' }).click()
   await page.getByRole('button', { name: 'Build & expand' }).click()
   await expect(page.getByText('Restaurant expansion', { exact: true })).toBeVisible()
@@ -196,6 +210,7 @@ test('renders an expanded room and a new table', async ({ page }) => {
 
 test('edits a layout with the construction catalogue', async ({ page }) => {
   await page.goto('/')
+  await enterGuest(page)
   await page.getByRole('button', { name: 'Start tutorial' }).click()
   await page.getByRole('button', { name: 'Edit layout' }).click()
   const editor = page.getByRole('dialog', { name: 'Construction editor' })
@@ -233,6 +248,7 @@ test('edits a layout with the construction catalogue', async ({ page }) => {
 
 test('saves, restores, recovers a backup and confirms a new game', async ({ page }) => {
   await page.goto('/')
+  await enterGuest(page)
   await page.getByRole('button', { name: 'Start tutorial' }).click()
   await page.getByRole('button', { name: 'Edit layout' }).click()
   const editor = page.getByRole('dialog', { name: 'Construction editor' })
@@ -260,6 +276,7 @@ test('saves, restores, recovers a backup and confirms a new game', async ({ page
     db.close()
   })
   await page.reload()
+  await enterGuest(page)
   await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible()
   await page.getByRole('button', { name: 'Progress and saves' }).click()
   panel = page.getByRole('dialog', { name: 'Progress and saves' })
@@ -273,6 +290,7 @@ test('saves, restores, recovers a backup and confirms a new game', async ({ page
 test('keeps touch controls and progress panels usable on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
+  await enterGuest(page)
   await page.getByRole('button', { name: 'Start tutorial' }).click()
   await expect(page.getByRole('group', { name: 'Movement joystick' })).toBeVisible()
   await page.getByRole('button', { name: 'Progress and saves' }).click()
@@ -291,6 +309,7 @@ test('keeps touch controls and progress panels usable on mobile', async ({ page 
 test('autosaves progress locally', async ({ page }) => {
   await page.clock.install()
   await page.goto('/')
+  await enterGuest(page)
   await page.getByRole('button', { name: 'Start tutorial' }).click()
   await page.clock.fastForward(21000)
   await expect.poll(() => page.evaluate(async () => {
@@ -311,6 +330,7 @@ test.describe('touch device', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
   test('opens management with touch', async ({ page }) => {
     await page.goto('/')
+    await enterGuest(page)
     await page.getByRole('button', { name: 'Start tutorial' }).tap()
     await page.getByRole('button', { name: 'Progress and saves' }).tap()
     const panel = page.getByRole('dialog', { name: 'Progress and saves' })

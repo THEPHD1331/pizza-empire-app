@@ -213,5 +213,27 @@ export interface SaveSnapshot {
   }
   progression: Progression
 }
+export interface SavePreferences {
+  repeat: boolean
+  tutorialStep: number
+  tutorialHidden: boolean
+}
+export interface CloudSaveRecord {
+  userId: string
+  username: string
+  schemaVersion: 2
+  revision: number
+  savedAt: number
+  snapshot: SaveSnapshot
+  preferences: SavePreferences
+}
+export interface UserProfile {
+  userId: string
+  username: string
+  email: string
+  schemaVersion: 2
+  createdAt: number
+  updatedAt: number
+}
 export type ReadonlyTree<T> = T extends object ? { readonly [K in keyof T]: ReadonlyTree<T[K]> } : T
 export type GameView = ReadonlyTree<SaveSnapshot>

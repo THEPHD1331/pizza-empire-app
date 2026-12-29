@@ -12,7 +12,11 @@ import {
   Settings,
   Hand,
   Flag,
+  LogOut,
+  UserRound,
 } from 'lucide-react'
+import { onAuthStateChanged, signOut, type User } from 'firebase/auth'
+import { auth, firebaseConfigured } from '../../firebase'
 import { createSimulation } from '../simulation/core/simulation'
 import { createHud } from '../store/hud'
 import { renderBridge } from '../game/rendering/bridge'
@@ -25,9 +29,12 @@ import { KitchenMenu, Machinery, type MenuTab } from './KitchenMenu'
 import { Store, ChartNoAxesCombined } from 'lucide-react'
 import { localSaves } from '../persistence/repository'
 import type { SaveRecord } from '../persistence/record'
+import { cloudSaves } from '../persistence/cloudRepository'
 import { tutorialSteps } from '../persistence/tutorial'
-import { useLocalProgress } from './useLocalProgress'
+import { useLocalProgress, type CloudProgress } from './useLocalProgress'
 import { ProgressPanel } from './ProgressPanel'
+import { AuthScreen } from './AuthScreen'
+import { ProfilePanel } from './ProfilePanel'
 
 function session(record: SaveRecord | null) {
   const simulation = createSimulation(record ? () => structuredClone(record.snapshot) : undefined)
@@ -38,27 +45,83 @@ function clock(seconds: number) {
   return [Math.floor(seconds / 60), seconds % 60].map((v) => String(v).padStart(2, '0')).join(':')
 }
 
-type Boot = { record: SaveRecord | null; revision: number; notice: string; epoch: number }
+type Boot = { record: SaveRecord | null; revision: number; notice: string; epoch: number; cloud?: CloudProgress; newUser?: boolean }
+function freshAccountRecord(record: SaveRecord | null) {
+  return Boolean(record && record.snapshot.tick === 0 && record.snapshot.progression.fulfilledOrders === 0 &&
+    record.snapshot.ledger.history.length === 0 && !record.snapshot.construction.expanded)
+}
 export function App() {
+  const [authReady, setAuthReady] = useState(!firebaseConfigured)
+  const [user, setUser] = useState<User | null>(null)
+  const [guest, setGuest] = useState(!firebaseConfigured)
+  useEffect(() => {
+    if (!auth) return
+    return onAuthStateChanged(auth, (nextUser) => {
+      setUser(nextUser)
+      setAuthReady(true)
+      if (nextUser) setGuest(false)
+    })
+  }, [])
+  if (!authReady) return <BrandLoader message="Checking account..." />
+  const authOpen = !user && !guest
+  return <>
+    <GameApp user={user} authOpen={authOpen} onLogin={() => { setGuest(false) }} onSignOut={() => { setGuest(false) }} />
+    {authOpen && <AuthScreen onGuest={() => { setGuest(true) }} />}
+  </>
+}
+
+function GameApp({ user, authOpen, onLogin, onSignOut }: { user: User | null; authOpen: boolean; onLogin: () => void; onSignOut: () => void }) {
   const [boot, setBoot] = useState<Boot | null>(null)
   useEffect(() => {
     let active = true
-    localSaves.load().then((r) => {
-      if (active) setBoot({ record: r.record, revision: r.revision, epoch: 0,
-        notice: r.recovered ? 'Recovered the backup save.' : r.invalid ? 'The local save was invalid. A fresh game is available.' : '' })
-    }).catch(() => { if (active) setBoot({ record: null, revision: 0, epoch: 0, notice: 'Local storage is unavailable. You can still play.' }) })
+    setBoot(null)
+    async function loadBoot() {
+      let local: Awaited<ReturnType<typeof localSaves.load>> = { record: null, revision: 0, recovered: false, invalid: false }
+      let notice = ''
+      try {
+        local = await localSaves.load()
+        notice = local.recovered ? 'Recovered the backup save.' : local.invalid ? 'The local save was invalid. A fresh game is available.' : ''
+      } catch { notice = 'Local storage is unavailable. You can still play.' }
+      let record = local.record
+      let cloud: CloudProgress | undefined
+      let newUser = false
+      if (user && cloudSaves.available) {
+        try {
+          const remote = await cloudSaves.load(user.uid)
+          const username = remote.profile?.username || user.displayName?.trim() || user.email?.split('@')[0] || 'Pizza chef'
+          newUser = !local.record && (!remote.record || freshAccountRecord(remote.record))
+          if (!remote.profile) await cloudSaves.saveProfile(user.uid, username, user.email ?? '')
+          cloud = {
+            username,
+            email: user.email ?? '',
+            revision: remote.revision,
+            save: (next, expected) => cloudSaves.save(user.uid, username, user.email ?? '', next, expected),
+          }
+          if (remote.record && (!record || remote.record.savedAt >= record.savedAt)) {
+            record = remote.record
+            notice = 'Cloud save loaded.'
+          } else if (remote.record && record && record.savedAt > remote.record.savedAt) {
+            notice = 'Using newer local progress. Cloud sync will update on the next save.'
+          }
+        } catch { notice = notice || 'Cloud saves are unavailable. Local progress remains safe.' }
+      }
+      if (active) setBoot({ record, revision: local.revision, epoch: 0, notice,
+        ...(cloud ? { cloud } : {}), ...(newUser ? { newUser: true } : {}) })
+    }
+    void loadBoot()
     return () => { active = false }
-  }, [])
+  }, [user])
   const replace = useCallback((record: SaveRecord, revision: number, notice: string) => {
-    setBoot((b) => ({ record, revision, notice, epoch: (b?.epoch ?? 0) + 1 }))
+    setBoot((b) => ({ record, revision, notice, epoch: (b?.epoch ?? 0) + 1, ...(b?.cloud ? { cloud: b.cloud } : {}) }))
   }, [])
-  return boot ? <GameApp key={boot.epoch} boot={boot} replace={replace} /> : <main className="loading">Loading kitchen…</main>
+  return boot ? <GameSession key={boot.epoch} boot={boot} replace={replace} user={user} authOpen={authOpen} onLogin={onLogin} onSignOut={onSignOut} /> : <BrandLoader message="Loading kitchen..." />
 }
 
-function GameApp({ boot, replace }: { boot: Boot; replace: (record: SaveRecord, revision: number, notice: string) => void }) {
+function GameSession({ boot, replace, user, authOpen, onLogin, onSignOut }: { boot: Boot; replace: (record: SaveRecord, revision: number, notice: string) => void; user: User | null; authOpen: boolean; onLogin: () => void; onSignOut: () => void }) {
   const [{ simulation, hud, input }] = useState(() => session(boot.record))
-  const local = useLocalProgress(simulation, boot.record, boot.revision, replace, boot.notice)
+  const local = useLocalProgress(simulation, boot.record, boot.revision, replace, boot.notice, boot.cloud)
   const [progressOpen, setProgressOpen] = useState(false)
+  const [profileOpen, setProfileOpen] = useState(false)
   const resumeAfterPanel = useRef(false)
   const view = useStore(hud.read)
   const { coins, carried, capacity, mode, seconds, action, objective, feedback, items } = view
@@ -76,6 +139,27 @@ function GameApp({ boot, replace }: { boot: Boot; replace: (record: SaveRecord, 
     setProgressOpen(false)
     if (resumeAfterPanel.current) simulation.dispatch({ type: 'resume' })
   }
+  function openProfile() {
+    input.stop()
+    resumeAfterPanel.current = simulation.select((s) => s.mode === 'running')
+    if (resumeAfterPanel.current) simulation.dispatch({ type: 'pause' })
+    setProfileOpen(true)
+  }
+  function closeProfile() {
+    setProfileOpen(false)
+    if (resumeAfterPanel.current) simulation.dispatch({ type: 'resume' })
+  }
+  function launchNewUser(choice: 'tutorial' | 'game') {
+    local.setPreferences((preferences) => ({
+      ...preferences,
+      tutorialHidden: choice === 'game',
+      tutorialStep: choice === 'game' ? tutorialSteps.length : 0,
+    }))
+    if (simulation.select((state) => state.mode) === 'ready') simulation.dispatch({ type: 'start' })
+  }
+  useEffect(() => {
+    if (boot.newUser && user) setProfileOpen(true)
+  }, [boot.newUser, user])
   function open(tab: MenuTab) {
     input.stop()
     setMenu(tab)
@@ -200,6 +284,29 @@ function GameApp({ boot, replace }: { boot: Boot; replace: (record: SaveRecord, 
               <Pause fill="currentColor" />
             </button>
           )}
+          {user && auth && (
+            <button
+              className="paper account-button"
+              aria-label="Account menu"
+              title={user.displayName ? `Signed in as ${user.displayName}` : user.email ?? 'Signed in'}
+              onClick={openProfile}
+            >
+              <UserRound />
+              <span>{user.displayName ?? 'Account'}</span>
+              <LogOut aria-hidden="true" />
+            </button>
+          )}
+          {!user && auth && !authOpen && (
+            <button
+              className="paper account-button"
+              aria-label="Log in"
+              title="Log in to save with an account"
+              onClick={() => { input.stop(); if (running) simulation.dispatch({ type: 'pause' }); onLogin() }}
+            >
+              <UserRound />
+              <span>Log in</span>
+            </button>
+          )}
         </div>
       </header>
       {error && (
@@ -207,7 +314,7 @@ function GameApp({ boot, replace }: { boot: Boot; replace: (record: SaveRecord, 
           {error}
         </button>
       )}
-      {mode === 'ready' && (
+      {mode === 'ready' && !authOpen && (
         <section className="welcome-card" aria-labelledby="welcome-title">
           <div className="welcome-art" aria-hidden="true">
             <span className="welcome-sparkle">✦</span>
@@ -401,6 +508,9 @@ function GameApp({ boot, replace }: { boot: Boot; replace: (record: SaveRecord, 
         </div>
       </footer>
       {progressOpen && <ProgressPanel hud={view} local={local} close={closeProgress} />}
+      {profileOpen && user && <ProfilePanel hud={view} user={user} cloudAvailable={Boolean(boot.cloud)} isNewUser={Boolean(boot.newUser)}
+        close={closeProfile} onLaunch={launchNewUser}
+        onSignOut={async () => { if (auth) { await signOut(auth); onSignOut() } }} />}
       {mode === 'building' && <BuildEditor simulation={simulation} hud={view}
         close={() => simulation.dispatch({ type: 'exitBuild' })} />}
       {running && menu && (
@@ -434,6 +544,23 @@ function GameApp({ boot, replace }: { boot: Boot; replace: (record: SaveRecord, 
           Repeat while holding E or the hand button
         </label>
       </dialog>
+    </main>
+  )
+}
+
+function BrandLoader({ message }: { message: string }) {
+  return (
+    <main className="loading pizza-loader" aria-label="Loading Pizza Empire">
+      <div className="pizza-loader-mark" aria-hidden="true">
+        <span className="pizza-loader-sparkle">*</span>
+        <img src="/slice.svg" alt="" />
+        <span className="pizza-loader-ring" />
+      </div>
+      <div className="pizza-loader-wordmark">
+        <strong>Pizza <span>Empire</span></strong>
+        <small>From Dough to Dynasty</small>
+      </div>
+      <p>{message}</p>
     </main>
   )
 }

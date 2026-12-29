@@ -43,4 +43,4 @@ The production build is configured for static Hosting through `firebase.json`. R
 
 For a project you have explicitly chosen to publish, the Firebase CLI supports `firebase deploy --only hosting`. Review the selected project and generated `dist` before publishing. See [Firebase Hosting configuration](https://firebase.google.com/docs/hosting/full-config).
 
-The game currently saves locally. Cloud saves and account login are not implemented.
+Account login and cloud saves are available when the `VITE_FIREBASE_*` variables are configured and Firestore is enabled. Players can sign in with email/password, create an account with email, username and password, or continue as a guest. Signed-in saves use the versioned model in `src/models/index.ts`; guests continue to use local IndexedDB saves.
