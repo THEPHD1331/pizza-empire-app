@@ -7,4 +7,5 @@ export const constructionConfig = {
   maxTables: 6,
   automationCosts: [80, 140, 240],
   automationSpeed: [1, 1.15, 1.3, 1.5],
+  expansionPriceMultiplier: 1.45,
 } as const

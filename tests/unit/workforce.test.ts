@@ -99,6 +99,32 @@ describe('workforce', () => {
     expect(count(state.workforce.recovery)).toBe(carried - 1)
   })
 
+  it('lets multiple chefs share prep, oven and reception lanes for one quantity order', () => {
+    const { state, step } = kitchen()
+    state.progression.fulfilledOrders = 6
+    state.restaurant.coins = 500
+    const guest = state.customers[0]!
+    state.orders = []
+    guest.orderId = null
+    const order = createOrder(state, guest, 'margherita', 2)!
+    expect(hire(state, 'chef').success).toBe(true)
+    expect(hire(state, 'chef').success).toBe(true)
+    expect(hire(state, 'cashier').success).toBe(true)
+
+    for (let i = 0; i < 800 && state.workforce.tasks.filter((t) => t.type === 'produce' &&
+      ['RESERVED', 'IN_PROGRESS'].includes(t.state)).length < 2; i++) step()
+    const active = state.workforce.tasks.filter((t) => t.type === 'produce' &&
+      ['RESERVED', 'IN_PROGRESS'].includes(t.state))
+    expect(active).toHaveLength(2)
+    expect(new Set(active.map((t) => t.prepId))).toEqual(new Set([state.stations.find((s) => s.kind === 'prep')!.id]))
+    expect(new Set(active.map((t) => t.ovenId))).toEqual(new Set([state.stations.find((s) => s.kind === 'oven')!.id]))
+    expect(new Set(active.map((t) => t.counterId))).toEqual(new Set([state.stations.find((s) => s.kind === 'counter')!.id]))
+
+    for (let i = 0; i < 3000 && order.state !== 'COMPLETED'; i++) step()
+    expect(order.state).toBe('COMPLETED')
+    expect(order.delivered).toHaveLength(2)
+  })
+
   it('lets the player accept, then serve and pay for a chef-produced pizza', () => {
     const { state, step } = kitchen()
     state.progression.fulfilledOrders = 6

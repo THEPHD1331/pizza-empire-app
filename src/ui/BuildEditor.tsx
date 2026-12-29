@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { catalogue, categories, geometry, originalKinds, structure, type PlaceableId, type Rotation } from '../config/construction/catalogue'
+import { constructionConfig } from '../config/construction'
 import { service } from '../config/customers'
 import { layout } from '../config/equipment'
 import type { GridPoint } from '../models'
@@ -135,7 +136,7 @@ export function BuildEditor({ simulation, hud, close }: { simulation: Simulation
           <button aria-pressed={definition === 'wall'} onClick={() => { setPainting(false); setDefinition('wall'); setSelected(''); setRotation(0); setMessage('') }}>Partition wall · {catalogue.wall.cost}</button>
           <button onClick={() => { setPainting(false); setDefinition(null); setSelected(''); setMessage('Select an object on the map.') }}>Select / move</button>
           {zone && <button disabled={hud.sales < zone.orders} onClick={() => send({ type: 'expandZone', revision })}>
-            Expand to {zone.size} × {zone.size} · {zone.cost} coins</button>}
+            Expand to {zone.size} × {zone.size} · {zone.cost} coins · +{Math.round((constructionConfig.expansionPriceMultiplier - 1) * 100)}% pizza price</button>}
         </div> : <>
           {(Object.keys(catalogue) as PlaceableId[]).filter((id) => catalogue[id].category === category).map((id) =>
             <button className="catalogue-item" key={id} aria-pressed={definition === id} disabled={hud.sales < catalogue[id].unlock}

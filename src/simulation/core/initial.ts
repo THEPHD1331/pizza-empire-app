@@ -18,9 +18,10 @@ export function initialState(): SaveSnapshot {
       tile,
       footprint,
       access,
-      output: { capacity: 1, slots: [] },
+      output: { capacity: kind === 'prep' || kind === 'oven' ? 2 : 1, slots: [] },
       level: 0,
       slotLimit: 1,
+      workerCapacity: 2,
       jobs: [],
       disabled: false,
       inventory: {

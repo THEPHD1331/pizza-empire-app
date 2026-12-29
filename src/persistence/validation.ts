@@ -39,7 +39,7 @@ const shape = object({
     zone: integer, palette: integer, floorTiles: list(object({ tile, palette: integer })),
     objects: list(object({ id: text, definition, tile, rotation: literal(0,1,2,3) }), 100) }),
   stations: list(object({ ...owned, tile, kind, footprint: list(tile, 100), access: list(tile, 100),
-    inventory, output: inventory, level: integer, slotLimit: integer, disabled: bool,
+    inventory, output: inventory, level: integer, slotLimit: integer, workerCapacity: optional(integer), disabled: bool,
     jobs: list(object({ recipe, serial: integer, started: integer, due: integer })) }), 100),
   tables: list(object({ ...owned, tile, access: tile, seats: integer,
     state: literal('CLEAN','RESERVED','OCCUPIED','DIRTY'), customerId: nullable(text), until: integer }), 100),

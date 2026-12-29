@@ -4,6 +4,7 @@ import { interact } from '../../src/simulation/core/interactions'
 import { advanceProduction } from '../../src/simulation/production'
 import { manage } from '../../src/simulation/economy/management'
 import { count } from '../../src/simulation/inventory'
+import { priceForExpansion } from '../../src/config/recipes'
 
 describe('single pizza production', () => {
   it('prepares and bakes without stock purchases', () => {
@@ -17,6 +18,10 @@ describe('single pizza production', () => {
       return interact(s, { type: 'interact', stationId: station.id, action, ...(pizza ? { pizza } : {}) })
     }
     expect(use(prep, 'prepare').success).toBe(true)
+    s.tick += 8
+    expect(use(prep, 'prepare').success).toBe(true)
+    expect(prep.jobs).toHaveLength(2)
+    s.tick += 8
     expect(use(prep, 'prepare').success).toBe(false)
     s.tick = prep.jobs[0]!.due
     advanceProduction(s, () => {})
@@ -36,5 +41,11 @@ describe('single pizza production', () => {
     expect(manage(s, { type: 'upgrade', upgrade: 'oven' }).success).toBe(true)
     expect(s.stations.find((x) => x.kind === 'oven')!.slotLimit).toBe(2)
     expect(s.ledger.history).toHaveLength(1)
+  })
+
+  it('raises the captured menu price by 45% for each expansion', () => {
+    expect(priceForExpansion('margherita', 0)).toBe(22)
+    expect(priceForExpansion('margherita', 1)).toBe(32)
+    expect(priceForExpansion('margherita', 2)).toBe(46)
   })
 })

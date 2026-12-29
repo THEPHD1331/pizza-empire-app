@@ -1,5 +1,6 @@
 import type { Recipe, RecipeId } from '../../models'
 import type { IngredientId } from '../ingredients'
+import { constructionConfig } from '../construction'
 
 export const recipes: Record<RecipeId, Recipe> = {
   margherita: {
@@ -9,6 +10,10 @@ export const recipes: Record<RecipeId, Recipe> = {
   },
 }
 export const starterRecipe = recipes.margherita
+export function priceForExpansion(recipeId: RecipeId, expansionLevel: number) {
+  const level = Number.isSafeInteger(expansionLevel) && expansionLevel > 0 ? expansionLevel : 0
+  return Math.round(recipes[recipeId].price * constructionConfig.expansionPriceMultiplier ** level)
+}
 export function requirements(recipe: Recipe) {
   return Object.entries(recipe.ingredients) as [IngredientId, number][]
 }

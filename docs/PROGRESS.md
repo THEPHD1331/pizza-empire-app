@@ -1,3 +1,14 @@
+# Phase 09 handoff — shared station throughput and expansion pricing — 29 December 2026
+
+- Prep tables, ovens and serving/reception counters now expose two worker lanes by default. Multiple production tasks can reserve the same station up to its worker capacity, share the prep and oven output buffers, and use separate reception shelf space. The player can still use a station while a lane remains available.
+- Quantity orders now create one production task per remaining pizza, allowing multiple chefs to work through the same prep → oven → reception flow in parallel. Existing reservations, atomic transfers, cancellation recovery and fixed ticks remain authoritative in `src/simulation`.
+- Each expansion compounds the captured Margherita menu price by 45%: 22 coins initially, 32 after the first expansion and 46 after the second. Orders retain the price captured when they are created, and the HUD, progress panel and build editor show the current menu price.
+- `firebase.ts` remains unchanged by design. Firebase only transports versioned snapshots; station capacity and captured order prices remain plain simulation data and guest play still works without Firebase configuration.
+
+Verification: `npm run typecheck`, `npm test` (54 tests), `npm run build` and `npm run test:e2e -- --trace=off --reporter=line` (14 Chromium tests) passed. The existing large lazy Phaser chunk warning remains. Chromium exercised the updated HUD, construction editor, workforce automation, local saves and mobile layouts; physical devices and other browsers remain unverified.
+
+Decision: use a 45% compounded increase, the midpoint of the requested 40–50% range, and default two worker lanes without bumping the snapshot version. Older snapshots derive the same default capacity when the optional station field is absent. The next milestone remains cross-device Firebase conflict resolution and release playtesting.
+
 # Phase 09 auth UX polish — 29 December 2026
 
 - Guest sessions now expose a `Log in` button in the kitchen header. Opening it pauses input/gameplay and returns to the Firebase auth overlay.

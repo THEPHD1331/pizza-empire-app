@@ -3,7 +3,7 @@ import { recipes, requirements } from '../../config/recipes'
 import type { Employee, GridPoint, Inventory, ItemId, SaveSnapshot, StationKind, Task } from '../../models'
 import { add, count, remove, transfer, units } from '../inventory'
 import { currentOrder, counterAction, allocate } from '../orders'
-import { loadOven, startPrep } from '../production'
+import { loadOven, outputCapacity, productionCapacity, startPrep } from '../production'
 import { findRoute, same } from '../pathfinding'
 import { obstacles } from '../core/movement'
 import { tickMs } from '../core/clock'
@@ -40,7 +40,10 @@ export function cancelTask(state: SaveSnapshot, task: Task) {
     worker.nextAction = state.tick + 20
   }
   if (task.type === 'produce' && task.resources.length) {
-    recoverBag(state, (state.stations.find((v) => v.id === task.prepId) ?? stationFor(state, 'prep')).inventory)
+    const anotherTaskUsesPrep = state.workforce.tasks.some((other) => other !== task &&
+      ['RESERVED', 'IN_PROGRESS'].includes(other.state) && other.type === 'produce' && other.prepId === task.prepId)
+    if (!anotherTaskUsesPrep)
+      recoverBag(state, (state.stations.find((v) => v.id === task.prepId) ?? stationFor(state, 'prep')).inventory)
     if (task.serial !== null) state.workforce.orphanSerials.push(task.serial)
   }
   task.state = 'CANCELLED'
@@ -117,18 +120,20 @@ function generate(state: SaveSnapshot) {
   const capability = preferred === 'waiter' && !state.employees.some((e) => e.role === 'waiter') ? 'general' : preferred
   if (!state.employees.some((e) => e.role === capability && e.restaurantId === state.restaurant.id)) return
   const tasks = state.workforce.tasks
-  if (tasks.some((t) => t.orderId === order.id && t.type === type &&
-    ['PENDING', 'RESERVED', 'IN_PROGRESS'].includes(t.state))) return
+  const active = tasks.filter((t) => t.orderId === order.id && t.type === type &&
+    ['PENDING', 'RESERVED', 'IN_PROGRESS'].includes(t.state))
+  const amount = type === 'produce' ? Math.max(0, order.quantity - order.allocation.length - active.length) : active.length ? 0 : 1
+  if (!amount) return
   const store = stationFor(state, 'store'), counter = stationFor(state, 'counter')
-  tasks.push({
-    id: state.restaurant.id + '/task/' + ++state.workforce.taskSequence,
-    restaurantId: state.restaurant.id, type, capability, state: 'PENDING',
-    priority: type === 'pay' ? 4 : type === 'serve' ? 3 : type === 'accept' ? 2 : 1,
-    sourceId: type === 'produce' ? store.id : counter.id,
-    destinationId: counter.id, orderId: order.id, recipe: order.recipeId,
-    quantity: 1, created: state.tick, assigneeId: null, resources: [],
-    phase: type === 'produce' ? 'gather' : 'counter', serial: null,
-  })
+  for (let i = 0; i < amount; i++) tasks.push({
+      id: state.restaurant.id + '/task/' + ++state.workforce.taskSequence,
+      restaurantId: state.restaurant.id, type, capability, state: 'PENDING',
+      priority: type === 'pay' ? 4 : type === 'serve' ? 3 : type === 'accept' ? 2 : 1,
+      sourceId: type === 'produce' ? store.id : counter.id,
+      destinationId: counter.id, orderId: order.id, recipe: order.recipeId,
+      quantity: 1, created: state.tick, assigneeId: null, resources: [],
+      phase: type === 'produce' ? 'gather' : 'counter', serial: null,
+    })
 }
 
 function supportValid(state: SaveSnapshot, task: Task) {
@@ -183,25 +188,30 @@ function reserve(state: SaveSnapshot, task: Task, worker: Employee) {
     return true
   }
   const order = currentOrder(state)
-  if (!order || order.id !== task.orderId || claimed(state, order.id)) return false
-  const resources = [order.id]
+  if (!order || order.id !== task.orderId) return false
+  const resources = task.type === 'produce' ? [] : [order.id]
   if (task.type === 'produce') {
     if (!needsPizza(state)) return false
     const available = (kind: StationKind) => state.stations.filter((s) => s.kind === kind &&
       s.restaurantId === task.restaurantId && !s.disabled && !claimed(state, s.id) &&
-      !s.jobs.length && !count(s.output))
+      s.jobs.length < productionCapacity(s) && count(s.output) < outputCapacity(s))
     const prep = available('prep').find((s) => !count(s.inventory))
     const oven = available('oven')[0]
     const counter = available('counter').find((s) => count(s.inventory) < s.inventory.capacity &&
       !claimed(state, shelfClaim(s.id)))
     if (!prep || !oven || !counter) return false
     task.prepId = prep.id; task.ovenId = oven.id; task.counterId = counter.id
-    resources.push(prep.id, oven.id, shelfClaim(counter.id))
+    resources.push(prep.id, oven.id, counter.id, shelfClaim(counter.id))
 
   } else {
     const valid = task.type === 'accept' ? order.state === 'PENDING'
       : task.type === 'pay' ? order.state === 'SERVED' : shelfReady(state)
     if (!valid) return false
+    const counter = task.type === 'serve' ? readyCounter(state) :
+      state.stations.find((s) => s.kind === 'counter' && !s.disabled && !claimed(state, s.id))
+    if (!counter) return false
+    task.counterId = counter.id
+    resources.push(counter.id)
   }
   if (resources.some((r) => claimed(state, r))) return false
   task.resources = resources
@@ -332,7 +342,8 @@ function doProduce(state: SaveSnapshot, task: Task, worker: Employee, emit: (eve
 }
 
 function doCashier(state: SaveSnapshot, task: Task, worker: Employee, emit: (event: SimulationEvent) => void) {
-  const counter = (task.type === 'serve' ? readyCounter(state) : undefined) ?? stationFor(state, 'counter')
+  const assigned = task.counterId ? state.stations.find((s) => s.id === task.counterId) : undefined
+  const counter = (task.type === 'serve' ? assigned ?? readyCounter(state) : assigned) ?? stationFor(state, 'counter')
   const order = currentOrder(state)
   const table = order?.tableId && task.type === 'serve'
     ? state.tables.find((t) => t.id === order.tableId) : undefined

@@ -14,6 +14,8 @@ The editor enters a building mode that freezes fixed ticks. Typed commands in sr
 
 Snapshot version 7 adds construction state. The simulation validates expansion, table placement, movement, resale and automation upgrades in src/simulation/construction. Layout revisions invalidate stale commands and routing grids. The scene redraws the room when its size changes. Play uses one recipe without ingredient requirements. Earlier notes below describe the original ingredient-based design where they differ.
 
+Prep tables, ovens and reception counters use capacity-aware resource claims. The default two worker lanes are stored as optional station data so older snapshots remain valid; production and output capacity helpers derive the same default when the field is absent. Quantity orders create independent production tasks up to their remaining pizza count, while counter shelf claims use remaining shelf space. Expansion level is part of order creation, where the configured 1.45 multiplier is rounded to safe integer coins and retained on the order total.
+
 
 ## Ownership and data flow
 

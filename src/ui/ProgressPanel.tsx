@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Hud } from '../store/hud'
 import { tutorialSteps } from '../persistence/tutorial'
 import type { LocalProgress } from './useLocalProgress'
-import { starterRecipe } from '../config/recipes'
+import { priceForExpansion, starterRecipe } from '../config/recipes'
 
 export function ProgressPanel({ hud, local, close }: { hud: Hud; local: LocalProgress; close: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -35,7 +35,7 @@ export function ProgressPanel({ hud, local, close }: { hud: Hud; local: LocalPro
       <div className="entry"><b>Profit</b><span>{hud.performance.profit} coins</span></div>
       <div className="entry"><b>Seats</b><span>{hud.performance.seats}</span></div>
       <h3>Pizza menu</h3>
-      <div className="entry"><b>{starterRecipe.name}</b><span>{starterRecipe.price} coins</span></div>
+      <div className="entry"><b>{starterRecipe.name}</b><span>{priceForExpansion(starterRecipe.id, hud.construction.zone)} coins</span></div>
       <h3>Active orders</h3>
       {hud.activeOrders.length ? hud.activeOrders.map((o) => <div className="entry" key={o.id}>
         <b>{o.quantity} × {o.dish}</b><span>{o.dining ? 'Dine-in' : 'Takeaway'} · {o.status.toLowerCase().replaceAll('_', ' ')}</span>

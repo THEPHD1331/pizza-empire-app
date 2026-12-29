@@ -145,6 +145,21 @@ describe('navigation and customer queue', () => {
 })
 
 describe('takeaway orders', () => {
+  it('captures the expanded menu price on new orders', () => {
+    const { state, guest } = kitchen()
+    state.orders = []
+    guest.orderId = null
+    expect(createOrder(state, guest, 'margherita')!.total).toBe(22)
+    state.orders = []
+    guest.orderId = null
+    state.construction.zone = 1
+    expect(createOrder(state, guest, 'margherita')!.total).toBe(32)
+    state.orders = []
+    guest.orderId = null
+    state.construction.zone = 2
+    expect(createOrder(state, guest, 'margherita')!.total).toBe(46)
+  })
+
   it('links an accepted ticket to prep, cooking and pickup, then pays the captured price just once', () => {
     const { state, order, guest, ticks, prep, oven, use, carry } = kitchen()
     expect(order.state).toBe('PENDING')
@@ -255,4 +270,3 @@ describe('takeaway orders', () => {
     expect(state.restaurant.coins).toBe(194)
   })
 })
-

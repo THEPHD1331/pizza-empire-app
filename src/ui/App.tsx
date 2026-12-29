@@ -23,7 +23,7 @@ import { renderBridge } from '../game/rendering/bridge'
 import { controls } from '../game/input/controls'
 import { Joystick } from './Joystick'
 import { itemLabel } from '../simulation/inventory'
-import { recipes } from '../config/recipes'
+import { priceForExpansion, recipes } from '../config/recipes'
 import { BuildEditor } from './BuildEditor'
 import { KitchenMenu, Machinery, type MenuTab } from './KitchenMenu'
 import { Store, ChartNoAxesCombined } from 'lucide-react'
@@ -342,7 +342,7 @@ function GameSession({ boot, replace, user, authOpen, onLogin, onSignOut }: { bo
             </strong>
             <span>{objective}</span>
             <span className="recipe-link">
-              {recipe.name} &middot; {recipe.price} coins
+              {recipe.name} &middot; {priceForExpansion(view.recipe, view.construction.zone)} coins
             </span>
             <div className="task-actions">
               <button className="stock-link" onClick={() => open('Build')}>Build &amp; expand</button>

@@ -1,6 +1,6 @@
 import type { Customer, GameView, Order, PizzaId, RecipeId, SaveSnapshot, Station } from '../../models'
 import { archetypes, service } from '../../config/customers'
-import { recipes } from '../../config/recipes'
+import { priceForExpansion, recipes } from '../../config/recipes'
 import { isIngredient } from '../../config/ingredients'
 import { remove, pizzaInfo, transfer, count } from '../inventory'
 import { post } from '../economy/ledger'
@@ -9,7 +9,7 @@ import { same } from '../pathfinding'
 import { diningConfig } from '../../config/dining'
 
 export function createOrder(state: SaveSnapshot, c: Customer, recipeId: RecipeId, quantity = 1) {
-  const total = quantity * recipes[recipeId].price
+  const total = quantity * priceForExpansion(recipeId, state.construction.zone)
   if (
     c.orderId ||
     !Number.isSafeInteger(quantity) ||

@@ -45,6 +45,7 @@ export interface Station extends Located {
   output: Inventory
   level: number
   slotLimit: number
+  workerCapacity?: number
   jobs: Job[]
   disabled: boolean
 }

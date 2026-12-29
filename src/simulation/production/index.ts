@@ -20,9 +20,21 @@ export function stationFor(view: GameView, kind: StationKind) {
   return view.stations.find((s) => s.kind === kind && s.restaurantId === view.restaurant.id)!
 }
 
+export function workerCapacity(s: Pick<Station, 'workerCapacity'>) {
+  return Math.max(1, s.workerCapacity ?? 2)
+}
+
+export function productionCapacity(s: Pick<Station, 'slotLimit' | 'workerCapacity'>) {
+  return Math.max(s.slotLimit, workerCapacity(s))
+}
+
+export function outputCapacity(s: { readonly output: { readonly capacity: number }; readonly workerCapacity?: number }) {
+  return Math.max(s.output.capacity, workerCapacity(s))
+}
+
 export function status(s: StationView, tick: number): StationState {
   if (s.disabled) return 'DISABLED'
-  if (s.jobs.some((j) => j.due <= tick) && count(s.output) >= s.output.capacity) return 'OUTPUT_FULL'
+  if (s.jobs.some((j) => j.due <= tick) && count(s.output) >= outputCapacity(s)) return 'OUTPUT_FULL'
   if (count(s.output)) return 'OUTPUT_READY'
   if (s.jobs.length) return 'PROCESSING'
   if (s.kind === 'prep' && count(s.inventory)) return 'WAITING_FOR_INPUT'
@@ -40,7 +52,8 @@ export function startPrep(state: SaveSnapshot, s: Station, recipeId: RecipeId = 
     recipeId !== 'margherita' ||
     s.kind !== 'prep' ||
     s.disabled ||
-    s.jobs.length >= s.slotLimit ||
+    s.jobs.length >= productionCapacity(s) ||
+    count(s.output) >= outputCapacity(s) ||
     s.restaurantId !== state.restaurant.id ||
     !state.progression.unlockedRecipes.includes(recipeId)
   )
@@ -71,7 +84,8 @@ export function loadOven(state: SaveSnapshot, s: Station, item: ItemId, actor: P
     s.kind !== 'oven' ||
     s.disabled ||
     s.restaurantId !== state.restaurant.id ||
-    s.jobs.length >= s.slotLimit ||
+    s.jobs.length >= productionCapacity(s) ||
+    count(s.output) >= outputCapacity(s) ||
     status(s, state.tick) === 'OUTPUT_FULL' ||
     !state.progression.unlockedRecipes.includes(pizza.recipe.id)
   )
@@ -96,7 +110,7 @@ export function advanceProduction(state: SaveSnapshot, emit: (event: SimulationE
     for (const job of [...s.jobs]) {
       if (job.due > state.tick) continue
       const item: PizzaId = `${s.kind === 'prep' ? 'prepared' : 'baked'}:${job.recipe}:${job.serial}`
-      const output = add(s.output, item)
+      const output = add({ ...s.output, capacity: outputCapacity(s) }, item)
       if (!output) break // Keep completed work in its slot until the next free tick.
       s.output = output
       s.jobs.splice(s.jobs.indexOf(job), 1)

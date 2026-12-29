@@ -4,7 +4,7 @@ import { movement, upgrades } from '../../config/player'
 import { layout } from '../../config/equipment'
 import type { GameView, SaveSnapshot, StationKind, ItemId, PizzaId } from '../../models'
 import { count, transfer, units, itemLabel, pizzaInfo } from '../inventory'
-import { loadOven, missing, startPrep, stationFor, status } from '../production'
+import { loadOven, missing, outputCapacity, productionCapacity, startPrep, stationFor, status } from '../production'
 import { fail, ok, type Outcome } from '../economy/management'
 import { currentOrder, payable, counterAction, type CounterAction } from '../orders'
 import { claimed, shelfClaim } from '../workforce/claims'
@@ -60,13 +60,13 @@ export function prompt(view: GameView) {
     action = 'take'
     label = need ? 'Pick up ' + ingredients[need].name.toLowerCase() : 'Go to prep'
     if (raw) secondary = 'put'
-  } else if (kind === 'prep' && !s.jobs.length && !output) {
+  } else if (kind === 'prep' && !output && s.jobs.length < productionCapacity(s) && count(s.output) < outputCapacity(s)) {
     action = 'prepare'
-    label = 'Prepare pizza'
+    label = s.jobs.length ? 'Prepare another pizza' : 'Prepare pizza'
   } else if (
     kind === 'oven' &&
     prepared &&
-    s.jobs.length < s.slotLimit &&
+    s.jobs.length < productionCapacity(s) &&
     status(s, view.tick) !== 'OUTPUT_FULL' &&
     !output
   ) {

@@ -130,7 +130,8 @@ export function editLayout(s: SaveSnapshot, c: EditorCommand) {
       const usable = access.filter((p) => !!findRoute({ size: s.restaurant.size, revision: s.gridRevision, blocked }, s.restaurant.entrance, p))
       s.stations.push({ id, restaurantId: s.restaurant.id, kind: def.factory, tile: { ...c.tile },
         footprint: g.footprint, access: usable, inventory: { capacity: def.factory === 'counter' ? 4 : 6, slots: [] },
-        output: { capacity: 1, slots: [] }, level: 0, slotLimit: 1, jobs: [], disabled: false })
+        output: { capacity: def.factory === 'prep' || def.factory === 'oven' ? 2 : 1, slots: [] }, level: 0, slotLimit: 1,
+        workerCapacity: 2, jobs: [], disabled: false })
     }
     s.construction.sequence++
     s.construction.objects.push({ id, definition: c.definition, tile: { ...c.tile }, rotation: c.rotation })

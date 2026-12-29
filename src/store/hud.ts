@@ -6,7 +6,7 @@ import type { GameView } from '../models'
 import type { Simulation } from '../simulation/core/simulation'
 import { tickMs } from '../simulation/core/clock'
 import { objective, prompt, target } from '../simulation/core/interactions'
-import { stationFor, status } from '../simulation/production'
+import { outputCapacity, productionCapacity, stationFor, status } from '../simulation/production'
 import { levelOf } from '../simulation/economy/management'
 import { upgrades, type UpgradeId } from '../config/player'
 import { count } from '../simulation/inventory'
@@ -25,6 +25,7 @@ function selectHud(view: GameView) {
       ...constructionConfig, expanded: view.construction.expanded, revision: view.gridRevision,
       size: view.restaurant.size, unlocked: view.progression.fulfilledOrders >= constructionConfig.expansionOrders,
       automationLevel: view.construction.automationLevel,
+      zone: view.construction.zone,
       tables: view.tables.filter((t) => view.construction.purchasedTables.includes(t.id))
         .map((t) => ({ id: t.id, tile: { ...t.tile }, state: t.state })),
     },
@@ -68,9 +69,9 @@ function selectHud(view: GameView) {
         kind,
         status: status(s, view.tick),
         jobs: s.jobs.map((j) => ({ ...j })),
-        slots: s.slotLimit,
+        slots: productionCapacity(s),
         ready: count(s.output),
-        capacity: s.output.capacity,
+        capacity: outputCapacity(s),
         inputs: count(s.inventory),
       }
     }),
